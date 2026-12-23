@@ -1,7 +1,7 @@
 # Vera AI: Grounded Gemini Context Orchestrator & Engagement Agent
 
 **GitHub Repository:** [https://github.com/ayushbhardwaj552/updated-veera-ai](https://github.com/ayushbhardwaj552/updated-veera-ai)  
-**Live Deployment (Render):** [https://vera-ai-bbob.onrender.com](https://vera-ai-bbob.onrender.com)
+**Live Deployment (Render):** [[https://vera-ai-bbob.onrender.com](https://updated-veera-ai.onrender.com)](https://updated-veera-ai.onrender.com)
 
 Vera AI is a FastAPI-based backend and interactive WhatsApp simulator built for the **magicpin AI Challenge**. It ingests versioned business, customer, category, and trigger contexts, composes concise, grounded WhatsApp outreach messages using Google Gemini (`gemini-3.1-flash-lite` via `google-genai`) with category- and trigger-specific deterministic fallbacks, and routes inbound replies through a multi-intent conversation guard.
 
