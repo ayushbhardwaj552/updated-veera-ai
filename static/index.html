@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vera WhatsApp Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+
+      body {
+        background:
+          radial-gradient(circle at top left, rgba(16, 185, 129, 0.18), transparent 34%),
+          linear-gradient(180deg, #07111f 0%, #0f172a 48%, #111827 100%);
+      }
+
+      .chat-pattern {
+        background-color: #e8ddd2;
+        background-image:
+          radial-gradient(circle at 16px 16px, rgba(255, 255, 255, 0.28) 0 1px, transparent 1px),
+          radial-gradient(circle at 48px 48px, rgba(7, 94, 84, 0.1) 0 1px, transparent 1px);
+        background-size: 64px 64px;
+      }
+
+      .bubble-out {
+        border-radius: 8px 8px 2px 8px;
+      }
+
+      .bubble-in {
+        border-radius: 8px 8px 8px 2px;
+      }
+
+      .scrollbar-thin::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      .scrollbar-thin::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.34);
+        border-radius: 999px;
+      }
+
+      summary::-webkit-details-marker {
+        display: none;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen text-slate-100">
+    <main class="mx-auto flex min-h-screen max-w-[1500px] flex-col gap-4 p-3 sm:p-5">
+      <section class="grid gap-3 border border-white/10 bg-slate-950/70 p-3 shadow-2xl backdrop-blur md:grid-cols-[1.1fr_1.6fr_1.2fr]">
+        <div class="border border-white/10 bg-slate-900/80 p-4">
+          <p class="text-xs uppercase tracking-[0.22em] text-emerald-300">Runtime metadata</p>
+          <div class="mt-3 grid grid-cols-1 gap-3 text-sm lg:grid-cols-[0.75fr_1.15fr_1.4fr]">
+            <div>
+              <p class="text-slate-500">Team</p>
+              <p id="teamName" class="mt-1 break-words font-semibold text-white">Loading...</p>
+            </div>
+            <div>
+              <p class="text-slate-500">Model</p>
+              <p id="modelName" class="mt-1 break-words font-semibold leading-6 text-white">Loading...</p>
+            </div>
+            <div>
+              <p class="text-slate-500">Approach</p>
+              <p id="approach" class="mt-1 break-words font-semibold leading-6 text-white">Loading...</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border border-white/10 bg-slate-900/80 p-4">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs uppercase tracking-[0.22em] text-emerald-300">Live state monitor</p>
+              <p id="healthStatus" class="mt-1 text-sm text-slate-400">Checking /v1/healthz...</p>
+            </div>
+            <div class="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.9)]"></div>
+          </div>
+          <div class="mt-4 grid grid-cols-4 gap-2 text-center text-sm">
+            <div class="border border-white/10 bg-slate-950/60 p-3">
+              <p id="healthCategories" class="font-mono text-lg font-bold text-white">0</p>
+              <p class="text-xs text-slate-500">categories</p>
+            </div>
+            <div class="border border-white/10 bg-slate-950/60 p-3">
+              <p id="healthMerchants" class="font-mono text-lg font-bold text-white">0</p>
+              <p class="text-xs text-slate-500">merchants</p>
+            </div>
+            <div class="border border-white/10 bg-slate-950/60 p-3">
+              <p id="healthCustomers" class="font-mono text-lg font-bold text-white">0</p>
+              <p class="text-xs text-slate-500">customers</p>
+            </div>
+            <div class="border border-white/10 bg-slate-950/60 p-3">
+              <p id="healthTriggers" class="font-mono text-lg font-bold text-white">0</p>
+              <p class="text-xs text-slate-500">triggers</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border border-red-400/20 bg-red-950/20 p-4">
+          <p class="text-xs uppercase tracking-[0.22em] text-red-300">State control</p>
+          <p class="mt-2 text-sm leading-5 text-red-100/75">Clears in-memory contexts, conversations, auto-reply counters, and suppression keys.</p>
+          <button
+            id="resetBtn"
+            class="mt-4 w-full border border-red-400/40 bg-red-500/15 px-4 py-3 text-sm font-semibold text-red-100 transition hover:bg-red-500/25 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Reset System State
+          </button>
+          <button
+            id="raceBtn"
+            class="mt-3 w-full border border-amber-300/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Simulate Race Condition (Stale Push)
+          </button>
+        </div>
+      </section>
+
+      <section class="grid min-h-[calc(100vh-13rem)] overflow-hidden border border-white/10 bg-slate-950/80 shadow-2xl lg:grid-cols-[420px_1fr]">
+        <aside class="flex flex-col border-b border-white/10 bg-slate-900/80 lg:border-b-0 lg:border-r">
+          <div class="border-b border-white/10 bg-slate-950/70 px-5 py-5">
+            <div class="flex items-center gap-3">
+              <div class="grid h-11 w-11 place-items-center rounded bg-emerald-700 text-lg font-bold text-white">V</div>
+              <div>
+                <h1 class="text-xl font-semibold tracking-tight text-white">Vera System Dashboard</h1>
+                <p class="text-sm text-slate-400">30 canonical pairs + 100 expanded triggers</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-5 overflow-y-auto p-5 scrollbar-thin">
+            <label class="block">
+              <span class="mb-2 block text-sm font-medium text-slate-300">Trigger dataset selector</span>
+              <select id="pairSelect" class="w-full border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20">
+                <option>Loading canonical and expanded triggers...</option>
+              </select>
+            </label>
+
+            <div class="grid grid-cols-2 gap-3 text-sm">
+              <div class="border border-white/10 bg-slate-950/60 p-3">
+                <p class="text-xs uppercase tracking-wide text-slate-500">Merchant</p>
+                <p id="merchantName" class="mt-1 font-semibold text-white"></p>
+              </div>
+              <div class="border border-white/10 bg-slate-950/60 p-3">
+                <p class="text-xs uppercase tracking-wide text-slate-500">Send as</p>
+                <p id="sendAs" class="mt-1 font-semibold text-white"></p>
+              </div>
+              <div class="border border-white/10 bg-slate-950/60 p-3">
+                <p class="text-xs uppercase tracking-wide text-slate-500">Test ID</p>
+                <p id="testId" class="mt-1 font-mono text-sm text-white"></p>
+              </div>
+              <div class="border border-white/10 bg-slate-950/60 p-3">
+                <p class="text-xs uppercase tracking-wide text-slate-500">Merchant ID</p>
+                <p id="merchantId" class="mt-1 truncate font-mono text-xs text-slate-300"></p>
+              </div>
+              <div class="col-span-2 border border-white/10 bg-slate-950/60 p-3">
+                <p class="text-xs uppercase tracking-wide text-slate-500">Trigger</p>
+                <p id="triggerKind" class="mt-1 font-mono text-sm text-white"></p>
+                <p id="triggerId" class="mt-1 truncate font-mono text-xs text-slate-400"></p>
+              </div>
+            </div>
+
+            <button
+              id="simulateBtn"
+              class="flex w-full items-center justify-center gap-2 bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+            >
+              <span id="btnText">Simulate Tick</span>
+            </button>
+            <button
+              id="batchBtn"
+              class="flex w-full items-center justify-center gap-2 border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Simulate 5-Trigger Batch
+            </button>
+
+            <div id="status" class="border border-white/10 bg-slate-950/60 p-3 text-sm text-slate-300">
+              Loading canonical demo data.
+            </div>
+
+            <div class="border border-emerald-400/20 bg-emerald-500/10 p-4">
+              <p class="text-sm font-semibold text-emerald-100">Judge-visible signal</p>
+              <p class="mt-2 text-sm leading-6 text-emerald-50/75">
+                This page uses the real `/v1/context` and `/v1/tick` contracts. It loads the selected canonical pair into memory, fires the trigger, and renders Vera's action plus rationale.
+              </p>
+            </div>
+
+            <div class="border border-white/10 bg-slate-950/60 p-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-sm font-semibold text-white">Context Inspector</p>
+                  <p class="mt-1 text-xs text-slate-500">Raw facts used by the deterministic engine</p>
+                </div>
+                <span class="rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-medium text-emerald-300">JSON</span>
+              </div>
+              <div id="contextInspector" class="mt-4 space-y-3"></div>
+            </div>
+          </div>
+        </aside>
+
+        <section class="flex min-h-[720px] flex-col bg-slate-100">
+          <header class="flex items-center justify-between border-b border-emerald-950/10 bg-[#075e54] px-4 py-4 text-white sm:px-6">
+            <div class="flex items-center gap-3">
+              <div class="grid h-11 w-11 place-items-center rounded-full bg-white/15 text-sm font-bold">VA</div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="font-semibold">Vera (magicpin AI)</h2>
+                  <span class="h-2.5 w-2.5 rounded-full bg-emerald-300"></span>
+                </div>
+                <p class="text-xs text-white/75">online · deterministic routing + guarded composer</p>
+              </div>
+            </div>
+            <div class="hidden text-right text-xs text-white/75 sm:block">
+              <p id="headerPair"></p>
+              <p id="runtimeHost">loading host</p>
+            </div>
+          </header>
+
+          <div id="chat" class="chat-pattern flex-1 space-y-4 overflow-y-auto p-4 scrollbar-thin sm:p-6"></div>
+
+          <footer class="border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
+            <div class="mb-3 flex flex-wrap gap-2">
+              <button class="presetBtn rounded-full border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800 transition hover:bg-red-100" data-message="Stop messaging me, this is spam.">Hostile Opt-Out</button>
+              <button class="presetBtn rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100" data-message="Can you help me file my GST returns for this month?">GST Curveball</button>
+              <button class="presetBtn rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100" data-message="Thank you for contacting us, we will respond shortly.">Auto-Reply</button>
+              <button class="presetBtn rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100" data-message="Ok, let's do it. What's next?">Intent Transition</button>
+            </div>
+            <div class="flex flex-col gap-3 sm:flex-row">
+              <button
+                id="footerBtn"
+                class="bg-[#25d366] px-4 py-3 text-sm font-semibold text-emerald-950 transition hover:bg-[#20bd5a] disabled:cursor-not-allowed disabled:bg-slate-300"
+              >
+                Simulate Tick
+              </button>
+              <input
+                id="replyInput"
+                class="min-w-0 flex-1 border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-100"
+                placeholder="Type a merchant reply or use a preset edge case..."
+              />
+              <button
+                id="sendReplyBtn"
+                class="bg-[#075e54] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#064c44] disabled:cursor-not-allowed disabled:bg-slate-300"
+              >
+                Send
+              </button>
+            </div>
+          </footer>
+        </section>
+      </section>
+    </main>
+
+    <script>
+      const NOW = "2026-04-26T10:00:00Z";
+      const fallbackMarkers = ["LLM timeout fallback", "Stub for", "[LLM COMPOSE STUB]"];
+      let demos = [];
+      let conversationHistory = [];
+      let currentConversationId = "";
+      let currentRunId = 0;
+      let inputLocked = false;
+      let selectedPayloads = null;
+
+      const pairSelect = document.getElementById("pairSelect");
+      const merchantName = document.getElementById("merchantName");
+      const triggerKind = document.getElementById("triggerKind");
+      const triggerId = document.getElementById("triggerId");
+      const sendAs = document.getElementById("sendAs");
+      const testId = document.getElementById("testId");
+      const merchantId = document.getElementById("merchantId");
+      const headerPair = document.getElementById("headerPair");
+      const chat = document.getElementById("chat");
+      const statusBox = document.getElementById("status");
+      const simulateBtn = document.getElementById("simulateBtn");
+      const footerBtn = document.getElementById("footerBtn");
+      const batchBtn = document.getElementById("batchBtn");
+      const btnText = document.getElementById("btnText");
+      const resetBtn = document.getElementById("resetBtn");
+      const raceBtn = document.getElementById("raceBtn");
+      const replyInput = document.getElementById("replyInput");
+      const sendReplyBtn = document.getElementById("sendReplyBtn");
+      const presetButtons = document.querySelectorAll(".presetBtn");
+      const contextInspector = document.getElementById("contextInspector");
+      const teamName = document.getElementById("teamName");
+      const modelName = document.getElementById("modelName");
+      const approach = document.getElementById("approach");
+      const healthStatus = document.getElementById("healthStatus");
+      const healthCategories = document.getElementById("healthCategories");
+      const healthMerchants = document.getElementById("healthMerchants");
+      const healthCustomers = document.getElementById("healthCustomers");
+      const healthTriggers = document.getElementById("healthTriggers");
+      const runtimeHost = document.getElementById("runtimeHost");
+
+      function selectedDemo() {
+        return demos[Number(pairSelect.value) || 0];
+      }
+
+      function setStatus(message, tone = "neutral") {
+        const tones = {
+          neutral: "border-white/10 bg-slate-950/60 text-slate-300",
+          ok: "border-emerald-400/25 bg-emerald-500/10 text-emerald-100",
+          error: "border-red-400/25 bg-red-500/10 text-red-100",
+          busy: "border-amber-400/25 bg-amber-500/10 text-amber-100"
+        };
+        statusBox.className = `border p-3 text-sm ${tones[tone]}`;
+        statusBox.textContent = message;
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function routingDetails(intelligence = {}) {
+        const rows = [
+          ["action", intelligence.action],
+          ["cta", intelligence.cta],
+          ["suppression_key", intelligence.suppression_key],
+          ["trigger_id", intelligence.trigger_id],
+          ["merchant_id", intelligence.merchant_id],
+          ["customer_id", intelligence.customer_id],
+          ["rationale", intelligence.rationale]
+        ];
+        const body = rows
+          .map(([key, value]) => `
+            <div class="grid grid-cols-[110px_1fr] gap-2 border-t border-slate-900/10 py-1.5 first:border-t-0">
+              <span class="font-mono text-[10px] uppercase tracking-wide text-slate-500">${escapeHtml(key)}</span>
+              <span class="${key === "rationale" ? "font-serif italic text-slate-700" : "font-mono text-slate-700"} break-words text-[11px]">${escapeHtml(value ?? "none")}</span>
+            </div>
+          `)
+          .join("");
+        return `
+          <details class="mt-2 border-t border-slate-900/10 pt-2">
+            <summary class="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-emerald-800/75">Routing Intelligence</summary>
+            <div class="mt-2 rounded bg-white/55 p-2">${body}</div>
+          </details>
+        `;
+      }
+
+      function bubble({ side, title, body, meta, intelligence }) {
+        const align = side === "out" ? "items-end" : "items-start";
+        const color = side === "out" ? "bubble-out bg-[#dcf8c6]" : "bubble-in bg-white";
+        const maxWidth = "max-w-[92%] sm:max-w-[72%]";
+        return `
+          <div class="flex ${align}">
+            <div class="${maxWidth} ${color} px-4 py-3 shadow-sm">
+              ${title ? `<p class="mb-1 text-xs font-semibold uppercase tracking-wide text-emerald-900/70">${escapeHtml(title)}</p>` : ""}
+              <p class="whitespace-pre-wrap text-[15px] leading-6 text-slate-900">${escapeHtml(body)}</p>
+              ${routingDetails(intelligence)}
+              ${meta ? `<p class="mt-2 text-right text-[11px] text-slate-500">${escapeHtml(meta)}</p>` : ""}
+            </div>
+          </div>
+        `;
+      }
+
+      function systemBubble(message, intelligence = {}, tone = "neutral") {
+        const toneClass = {
+          neutral: "border-slate-300 bg-slate-900/85 text-white",
+          error: "border-red-300 bg-red-950/90 text-red-50",
+          warn: "border-amber-300 bg-amber-950/90 text-amber-50",
+          muted: "border-slate-300 bg-slate-700/90 text-slate-50"
+        }[tone] || "border-slate-300 bg-slate-900/85 text-white";
+        return `
+          <div class="flex justify-center">
+            <div class="max-w-[92%] border ${toneClass} px-4 py-3 text-center text-sm shadow-sm sm:max-w-[72%]">
+              <p>${escapeHtml(message)}</p>
+              ${routingDetails(intelligence)}
+            </div>
+          </div>
+        `;
+      }
+
+      function scrollToBottom() {
+        requestAnimationFrame(() => {
+          chat.scrollTop = chat.scrollHeight;
+        });
+      }
+
+      function setReplyEnabled(enabled) {
+        inputLocked = !enabled;
+        replyInput.disabled = !enabled;
+        sendReplyBtn.disabled = !enabled;
+        presetButtons.forEach((button) => {
+          button.disabled = !enabled;
+          button.classList.toggle("opacity-50", !enabled);
+          button.classList.toggle("cursor-not-allowed", !enabled);
+        });
+      }
+
+      function baseIntelligence(overrides = {}) {
+        const demo = selectedDemo();
+        return {
+          action: "context",
+          cta: "none",
+          suppression_key: demo?.trigger?.suppression_key || "none",
+          trigger_id: demo?.trigger_id || "none",
+          merchant_id: demo?.merchant_id || "none",
+          customer_id: demo?.customer_id || "none",
+          rationale: "Dashboard-rendered routing metadata.",
+          ...overrides
+        };
+      }
+
+      function jsonDetails(title, value, open = false) {
+        const json = JSON.stringify(value ?? null, null, 2);
+        return `
+          <details ${open ? "open" : ""} class="border border-white/10 bg-slate-900/80">
+            <summary class="flex cursor-pointer items-center justify-between px-3 py-2 text-sm font-semibold text-slate-100">
+              <span>${escapeHtml(title)}</span>
+              <span class="text-xs text-slate-500">expand</span>
+            </summary>
+            <pre class="max-h-72 overflow-auto border-t border-white/10 p-3 text-[11px] leading-5 text-emerald-100 scrollbar-thin">${escapeHtml(json)}</pre>
+          </details>
+        `;
+      }
+
+      function renderContextInspector() {
+        const demo = selectedDemo();
+        if (!demo) {
+          contextInspector.innerHTML = '<p class="text-sm text-slate-500">No pair selected.</p>';
+          return;
+        }
+        contextInspector.innerHTML = [
+          jsonDetails("Merchant payload", demo.merchant, true),
+          jsonDetails("Customer payload", demo.customer || { customer: null, note: "Merchant-scoped trigger" }),
+          jsonDetails("Trigger payload", demo.trigger, true)
+        ].join("");
+      }
+
+      function renderInitialChat() {
+        const demo = selectedDemo();
+        if (!demo) {
+          chat.innerHTML = "";
+          return;
+        }
+        chat.innerHTML = bubble({
+          side: "in",
+          title: "Selected context",
+          body: `${demo.merchant.identity.name}\nTrigger: ${demo.trigger.kind}\nSource: ${demo.trigger.source}\nPair: ${demo.test_id}`,
+          meta: "ready",
+          intelligence: baseIntelligence({
+            action: "selected_context",
+            rationale: "Selected canonical pair; context will be pushed before tick or reply."
+          })
+        });
+      }
+
+      function updateDetails() {
+        const demo = selectedDemo();
+        if (!demo) {
+          return;
+        }
+        merchantName.textContent = demo.merchant.identity.name;
+        triggerKind.textContent = demo.trigger.kind;
+        triggerId.textContent = demo.trigger_id;
+        sendAs.textContent = demo.send_as;
+        testId.textContent = demo.test_id;
+        merchantId.textContent = demo.merchant_id;
+        headerPair.textContent = demo.label;
+        conversationHistory = [];
+        currentConversationId = `ui_${demo.test_id}_${Date.now()}`;
+        currentRunId = 0;
+        selectedPayloads = null;
+        replyInput.value = "";
+        setReplyEnabled(true);
+        renderContextInspector();
+        renderInitialChat();
+        setStatus("Context will be bootstrapped before the tick call.", "neutral");
+      }
+
+      async function getJson(path) {
+        const response = await fetch(path, { cache: "no-store" });
+        const text = await response.text();
+        let data = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch (error) {
+          throw new Error(`${path} returned invalid JSON: ${text.slice(0, 120)}`);
+        }
+        if (!response.ok) {
+          throw new Error(`${path} failed: HTTP ${response.status}`);
+        }
+        return data;
+      }
+
+      async function requestJson(path, payload) {
+        const response = await fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const text = await response.text();
+        let data = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch (error) {
+          throw new Error(`${path} returned invalid JSON: ${text.slice(0, 120)}`);
+        }
+        return { response, data };
+      }
+
+      async function loadMetadata() {
+        try {
+          const data = await getJson("/v1/metadata");
+          teamName.textContent = data.team_name || "Unknown team";
+          modelName.textContent = data.model || data.model_name || "Unknown model";
+          approach.textContent = data.approach || "Not reported";
+        } catch (error) {
+          teamName.textContent = "Unavailable";
+          modelName.textContent = "Unavailable";
+          approach.textContent = error.message;
+        }
+      }
+
+      async function refreshHealth() {
+        try {
+          const data = await getJson("/v1/healthz");
+          const counts = data.contexts_loaded || {};
+          healthCategories.textContent = counts.category ?? 0;
+          healthMerchants.textContent = counts.merchant ?? 0;
+          healthCustomers.textContent = counts.customer ?? 0;
+          healthTriggers.textContent = counts.trigger ?? 0;
+          healthStatus.textContent = `${data.status || "unknown"} · uptime ${data.uptime_seconds ?? 0}s`;
+        } catch (error) {
+          healthStatus.textContent = error.message;
+          healthCategories.textContent = "!";
+          healthMerchants.textContent = "!";
+          healthCustomers.textContent = "!";
+          healthTriggers.textContent = "!";
+        }
+      }
+
+      async function pushContext(scope, contextId, payload, version) {
+        const { response, data } = await requestJson("/v1/context", {
+          scope,
+          context_id: contextId,
+          version,
+          payload,
+          delivered_at: new Date().toISOString()
+        });
+        if (!response.ok && response.status !== 409) {
+          throw new Error(`Failed to load ${scope}/${contextId}: ${JSON.stringify(data)}`);
+        }
+      }
+
+      function cloneForDemo(demo, runId) {
+        const trigger = structuredClone(demo.trigger);
+        return {
+          category: structuredClone(demo.category),
+          merchant: structuredClone(demo.merchant),
+          customer: demo.customer ? structuredClone(demo.customer) : null,
+          trigger
+        };
+      }
+
+      async function bootstrap(demo, runId) {
+        currentRunId = runId;
+        const version = Number(String(runId).slice(-10));
+        const payloads = cloneForDemo(demo, runId);
+        await pushContext("category", payloads.category.slug, payloads.category, version);
+        await pushContext("merchant", payloads.merchant.merchant_id, payloads.merchant, version);
+        if (payloads.customer) {
+          await pushContext("customer", payloads.customer.customer_id, payloads.customer, version);
+        }
+        await pushContext("trigger", payloads.trigger.id, payloads.trigger, version);
+        selectedPayloads = payloads;
+        return payloads;
+      }
+
+      function validateAction(action) {
+        if (!action || !action.body) {
+          throw new Error("The tick response did not include a message body.");
+        }
+        const marker = fallbackMarkers.find((item) => action.body.includes(item) || String(action.rationale || "").includes(item));
+        if (marker) {
+          throw new Error(`Fallback marker detected: ${marker}`);
+        }
+      }
+
+      async function simulateTick() {
+        const demo = selectedDemo();
+        if (!demo) {
+          return;
+        }
+        const runId = Date.now();
+        simulateBtn.disabled = true;
+        footerBtn.disabled = true;
+        batchBtn.disabled = true;
+        btnText.textContent = "Running...";
+        setStatus(`Vera is evaluating triggers for ${demo.test_id}...`, "busy");
+        renderInitialChat();
+
+        try {
+          await bootstrap(demo, runId);
+          const started = performance.now();
+          const { response, data } = await requestJson("/v1/tick", {
+            now: NOW,
+            available_triggers: [demo.trigger_id]
+          });
+          if (!response.ok) {
+            throw new Error(`/v1/tick failed: ${JSON.stringify(data)}`);
+          }
+          if (!Array.isArray(data.actions) || data.actions.length === 0) {
+            chat.insertAdjacentHTML(
+              "beforeend",
+              systemBubble(
+                "🔒 System: 0 actions generated. Triggers skipped due to active suppression deduplication or backoff.",
+                baseIntelligence({
+                  action: "suppressed",
+                  rationale: "The backend returned an empty actions array for this tick request."
+                }),
+                "muted"
+              )
+            );
+            scrollToBottom();
+            setStatus("0 actions returned. Suppression/backoff path visualized.", "ok");
+            await refreshHealth();
+            return;
+          }
+          const elapsed = Math.round(performance.now() - started);
+
+          data.actions.forEach((action, index) => {
+            if (action.action === "send" || !action.action) {
+              validateAction(action);
+            }
+            currentConversationId = action.conversation_id || currentConversationId || `ui_${demo.test_id}_${runId}`;
+            conversationHistory.push({ from: "vera", msg: action.body || action.action, action, elapsed_ms: elapsed });
+            if (action.action === "wait") {
+              chat.insertAdjacentHTML(
+                "beforeend",
+                systemBubble("⏳ System: Tick returned 'WAIT'. Backing off.", baseIntelligence(action), "warn")
+              );
+            } else if (action.action === "end") {
+              chat.insertAdjacentHTML(
+                "beforeend",
+                systemBubble("🔒 System: Tick returned 'END'. No outbound send created.", baseIntelligence(action), "muted")
+              );
+            } else {
+              chat.insertAdjacentHTML(
+                "beforeend",
+                bubble({
+                  side: "out",
+                  title: `Vera action ${index + 1}/${data.actions.length}`,
+                  body: action.body,
+                  intelligence: baseIntelligence(action),
+                  meta: `${action.send_as || demo.send_as} · ${elapsed} ms`
+                })
+              );
+            }
+          });
+          scrollToBottom();
+          setStatus(`Generated ${data.actions.length} action(s) for ${demo.test_id}.`, "ok");
+          await refreshHealth();
+        } catch (error) {
+          chat.insertAdjacentHTML(
+            "beforeend",
+            systemBubble(
+              `⚠️ Network/System Error: ${error.message}`,
+              baseIntelligence({
+                action: "error",
+                rationale: error.message
+              }),
+              "error"
+            )
+          );
+          scrollToBottom();
+          setStatus(error.message, "error");
+        } finally {
+          simulateBtn.disabled = false;
+          footerBtn.disabled = false;
+          batchBtn.disabled = false;
+          btnText.textContent = "Simulate Tick";
+        }
+      }
+
+      async function simulateBatchTick() {
+        const selected = selectedDemo();
+        if (!selected) {
+          return;
+        }
+        const start = Math.max(0, Number(pairSelect.value) || 0);
+        const batch = demos.slice(start, start + 5);
+        const runId = Date.now();
+        simulateBtn.disabled = true;
+        footerBtn.disabled = true;
+        batchBtn.disabled = true;
+        setStatus(`Vera is evaluating ${batch.length} triggers as a batch...`, "busy");
+        renderInitialChat();
+        try {
+          const triggerIds = [];
+          for (const demo of batch) {
+            await bootstrap(demo, runId);
+            triggerIds.push(demo.trigger_id);
+          }
+          const started = performance.now();
+          const { response, data } = await requestJson("/v1/tick", {
+            now: NOW,
+            available_triggers: triggerIds
+          });
+          if (!response.ok) {
+            throw new Error(`/v1/tick batch failed: ${JSON.stringify(data)}`);
+          }
+          if (!Array.isArray(data.actions) || data.actions.length === 0) {
+            chat.insertAdjacentHTML(
+              "beforeend",
+              systemBubble(
+                "🔒 System: 0 actions generated. Triggers skipped due to active suppression deduplication or backoff.",
+                baseIntelligence({
+                  action: "suppressed",
+                  rationale: `Batch request sent ${triggerIds.length} trigger(s), backend returned no actions.`
+                }),
+                "muted"
+              )
+            );
+            scrollToBottom();
+            setStatus("Batch returned 0 actions. Suppression/backoff path visualized.", "ok");
+            await refreshHealth();
+            return;
+          }
+          const elapsed = Math.round(performance.now() - started);
+          data.actions.forEach((action, index) => {
+            if (action.action === "send" || !action.action) {
+              validateAction(action);
+            }
+            currentConversationId = action.conversation_id || currentConversationId || `ui_batch_${runId}`;
+            conversationHistory.push({ from: "vera", msg: action.body || action.action, action, elapsed_ms: elapsed });
+            if (action.action === "wait") {
+              chat.insertAdjacentHTML(
+                "beforeend",
+                systemBubble("⏳ System: Tick returned 'WAIT'. Backing off.", baseIntelligence(action), "warn")
+              );
+            } else if (action.action === "end") {
+              chat.insertAdjacentHTML(
+                "beforeend",
+                systemBubble("🔒 System: Tick returned 'END'. No outbound send created.", baseIntelligence(action), "muted")
+              );
+            } else {
+              chat.insertAdjacentHTML(
+                "beforeend",
+                bubble({
+                  side: "out",
+                  title: `Batch action ${index + 1}/${data.actions.length}`,
+                  body: action.body,
+                  intelligence: baseIntelligence(action),
+                  meta: `${action.send_as || "vera"} · ${elapsed} ms`
+                })
+              );
+            }
+          });
+          scrollToBottom();
+          setStatus(`Batch generated ${data.actions.length} action(s) from ${triggerIds.length} trigger(s).`, "ok");
+          await refreshHealth();
+        } catch (error) {
+          chat.insertAdjacentHTML(
+            "beforeend",
+            systemBubble(
+              `⚠️ Network/System Error: ${error.message}`,
+              baseIntelligence({ action: "error", rationale: error.message }),
+              "error"
+            )
+          );
+          scrollToBottom();
+          setStatus(error.message, "error");
+        } finally {
+          simulateBtn.disabled = false;
+          footerBtn.disabled = false;
+          batchBtn.disabled = false;
+        }
+      }
+
+      async function simulateStalePush() {
+        const demo = selectedDemo();
+        if (!demo) {
+          return;
+        }
+        raceBtn.disabled = true;
+        setStatus("Simulating stale context push against /v1/context...", "busy");
+        try {
+          await bootstrap(demo, Date.now());
+          const stalePayload = structuredClone((selectedPayloads || {}).merchant || demo.merchant);
+          stalePayload.identity = { ...(stalePayload.identity || {}), stale_demo_marker: "old_version_write" };
+          const { response, data } = await requestJson("/v1/context", {
+            scope: "merchant",
+            context_id: demo.merchant_id,
+            version: 1,
+            payload: stalePayload,
+            delivered_at: new Date().toISOString()
+          });
+          if (response.status === 409) {
+            chat.insertAdjacentHTML(
+              "beforeend",
+              systemBubble(
+                "⚠️ System Guard: Blocked stale context push (409 Conflict). Idempotent state protected.",
+                baseIntelligence({
+                  action: "stale_version_blocked",
+                  cta: "none",
+                  merchant_id: demo.merchant_id,
+                  rationale: JSON.stringify(data)
+                }),
+                "error"
+              )
+            );
+            scrollToBottom();
+            setStatus("409 Conflict confirmed. Idempotent state protected.", "ok");
+            await refreshHealth();
+            return;
+          }
+          throw new Error(`Expected 409, got HTTP ${response.status}: ${JSON.stringify(data)}`);
+        } catch (error) {
+          chat.insertAdjacentHTML(
+            "beforeend",
+            systemBubble(
+              `⚠️ Race condition demo failed: ${error.message}`,
+              baseIntelligence({ action: "error", rationale: error.message }),
+              "error"
+            )
+          );
+          scrollToBottom();
+          setStatus(error.message, "error");
+        } finally {
+          raceBtn.disabled = false;
+        }
+      }
+
+      async function resetSystemState() {
+        resetBtn.disabled = true;
+        setStatus("Resetting in-memory state via /v1/teardown...", "busy");
+        try {
+          const { response, data } = await requestJson("/v1/teardown", {});
+          if (!response.ok) {
+            throw new Error(`/v1/teardown failed: ${JSON.stringify(data)}`);
+          }
+          chat.innerHTML = "";
+          conversationHistory = [];
+          currentConversationId = "";
+          currentRunId = 0;
+          selectedPayloads = null;
+          replyInput.value = "";
+          setReplyEnabled(true);
+          setStatus(data.message || "State cleared.", "ok");
+          await refreshHealth();
+        } catch (error) {
+          setStatus(error.message, "error");
+        } finally {
+          resetBtn.disabled = false;
+        }
+      }
+
+      async function sendReply() {
+        const demo = selectedDemo();
+        const message = replyInput.value.trim();
+        if (!demo || !message || inputLocked) {
+          return;
+        }
+
+        const runId = currentRunId || Date.now();
+        currentConversationId = currentConversationId || `ui_${demo.test_id}_${runId}`;
+        sendReplyBtn.disabled = true;
+        replyInput.disabled = true;
+        setStatus(`Sending reactive turn to /v1/reply for ${demo.test_id}...`, "busy");
+
+        try {
+          await bootstrap(demo, runId);
+          const turnNumber = conversationHistory.length + 1;
+          const payload = {
+            conversation_id: currentConversationId,
+            merchant_id: demo.merchant_id,
+            customer_id: demo.customer_id || null,
+            from_role: "merchant",
+            message,
+            received_at: new Date().toISOString(),
+            turn_number: turnNumber
+          };
+          conversationHistory.push({ from: "merchant", msg: message, payload });
+          chat.insertAdjacentHTML(
+            "beforeend",
+            bubble({
+              side: "in",
+              title: "Merchant reply",
+              body: message,
+              intelligence: baseIntelligence({
+                action: "incoming_turn",
+                cta: "none",
+                rationale: "Payload sent to /v1/reply.",
+                ...payload
+              }),
+              meta: `turn ${turnNumber}`
+            })
+          );
+          scrollToBottom();
+          replyInput.value = "";
+
+          const started = performance.now();
+          const { response, data } = await requestJson("/v1/reply", payload);
+          const elapsed = Math.round(performance.now() - started);
+          if (!response.ok) {
+            throw new Error(`/v1/reply failed: ${JSON.stringify(data)}`);
+          }
+
+          const action = data.action || "send";
+          conversationHistory.push({ from: "vera", msg: data.body || action, action: data, elapsed_ms: elapsed });
+          const intelligence = baseIntelligence({
+            ...data,
+            trigger_id: demo.trigger_id,
+            merchant_id: demo.merchant_id,
+            customer_id: demo.customer_id || null,
+            suppression_key: demo.trigger.suppression_key || "none"
+          });
+
+          if (action === "end") {
+            chat.insertAdjacentHTML(
+              "beforeend",
+              systemBubble("🔒 System: Conversation Guard triggered 'END'. Session terminated.", intelligence)
+            );
+            setReplyEnabled(false);
+          } else if (action === "wait") {
+            chat.insertAdjacentHTML(
+              "beforeend",
+              systemBubble("⏳ System: Auto-reply escalation triggered 'WAIT'. Backing off.", intelligence)
+            );
+            setReplyEnabled(true);
+          } else {
+            chat.insertAdjacentHTML(
+              "beforeend",
+              bubble({
+                side: "out",
+                title: "Vera",
+                body: data.body || "No message body returned.",
+                intelligence,
+                meta: `reply guard · ${elapsed} ms`
+              })
+            );
+            setReplyEnabled(true);
+          }
+
+          scrollToBottom();
+          setStatus(`/v1/reply returned action "${action}" for ${demo.test_id}.`, "ok");
+          await refreshHealth();
+        } catch (error) {
+          chat.insertAdjacentHTML(
+            "beforeend",
+            bubble({
+              side: "in",
+              title: "Error",
+              body: error.message,
+              intelligence: baseIntelligence({
+                action: "error",
+                rationale: error.message
+              }),
+              meta: "reply failed"
+            })
+          );
+          scrollToBottom();
+          setStatus(error.message, "error");
+          if (!inputLocked) {
+            setReplyEnabled(true);
+          }
+        }
+      }
+
+      async function loadDemoPairs() {
+        try {
+          const [canonicalResponse, expandedResponse] = await Promise.all([
+            fetch("/static/demo_pairs.json", { cache: "no-store" }),
+            fetch("/static/expanded_triggers.json", { cache: "no-store" })
+          ]);
+          if (!canonicalResponse.ok) {
+            throw new Error(`Unable to load /static/demo_pairs.json: HTTP ${canonicalResponse.status}`);
+          }
+          if (!expandedResponse.ok) {
+            throw new Error(`Unable to load /static/expanded_triggers.json: HTTP ${expandedResponse.status}`);
+          }
+          const canonicalData = await canonicalResponse.json();
+          const expandedData = await expandedResponse.json();
+          const canonical = Array.isArray(canonicalData.pairs) ? canonicalData.pairs : [];
+          const expanded = Array.isArray(expandedData.pairs) ? expandedData.pairs : [];
+          if (canonical.length !== 30) {
+            throw new Error(`Expected 30 canonical demo pairs, found ${canonical.length}`);
+          }
+          if (expanded.length !== 100) {
+            throw new Error(`Expected 100 expanded triggers, found ${expanded.length}`);
+          }
+          demos = [...canonical, ...expanded];
+          pairSelect.innerHTML = "";
+          const canonicalGroup = document.createElement("optgroup");
+          canonicalGroup.label = "Canonical judge pairs (30)";
+          const expandedGroup = document.createElement("optgroup");
+          expandedGroup.label = "Expanded trigger coverage (100)";
+          demos.forEach((demo, index) => {
+            const option = document.createElement("option");
+            option.value = String(index);
+            option.textContent = demo.label;
+            if (index < canonical.length) {
+              canonicalGroup.appendChild(option);
+            } else {
+              expandedGroup.appendChild(option);
+            }
+          });
+          pairSelect.appendChild(canonicalGroup);
+          pairSelect.appendChild(expandedGroup);
+          updateDetails();
+        } catch (error) {
+          pairSelect.innerHTML = "<option>Failed to load trigger datasets</option>";
+          setStatus(error.message, "error");
+        }
+      }
+
+      pairSelect.addEventListener("change", updateDetails);
+      simulateBtn.addEventListener("click", simulateTick);
+      footerBtn.addEventListener("click", simulateTick);
+      batchBtn.addEventListener("click", simulateBatchTick);
+      resetBtn.addEventListener("click", resetSystemState);
+      raceBtn.addEventListener("click", simulateStalePush);
+      sendReplyBtn.addEventListener("click", sendReply);
+      replyInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendReply();
+        }
+      });
+      presetButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          replyInput.value = button.dataset.message || "";
+          replyInput.focus();
+        });
+      });
+      runtimeHost.textContent = window.location.host || "local runtime";
+      loadMetadata();
+      refreshHealth();
+      setInterval(refreshHealth, 5000);
+      loadDemoPairs();
+    </script>
+  </body>
+</html>
